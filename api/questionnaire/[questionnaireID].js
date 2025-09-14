@@ -1,13 +1,10 @@
-const mysql = require('mysql2/promise');
+const { Pool } = require('pg');
 
-// Database connection for Vercel
-const dbConfig = {
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'intelliq',
+// Database connection for Vercel Postgres
+const pool = new Pool({
+  connectionString: process.env.POSTGRES_URL,
   ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
-};
+});
 
 export default async function handler(req, res) {
   // Enable CORS
@@ -27,39 +24,39 @@ export default async function handler(req, res) {
 
   try {
     const { questionnaireID } = req.query;
-    const connection = await mysql.createConnection(dbConfig);
+    const client = await pool.connect();
 
     // Get questionnaire details
-    const [questionnaire] = await connection.execute(
-      'SELECT questionnaireID, questionnaireTitle FROM questionnaires WHERE questionnaireID = ?',
+    const questionnaireResult = await client.query(
+      'SELECT "questionnaireID", "questionnaireTitle" FROM questionnaires WHERE "questionnaireID" = $1',
       [questionnaireID]
     );
 
-    if (questionnaire.length === 0) {
-      await connection.end();
+    if (questionnaireResult.rows.length === 0) {
+      client.release();
       return res.status(404).json({ error: 'Questionnaire not found' });
     }
 
     // Get keywords
-    const [keywords] = await connection.execute(
-      'SELECT keyword FROM keywords WHERE questionnaireID = ?',
+    const keywordsResult = await client.query(
+      'SELECT keyword FROM keywords WHERE "questionnaireID" = $1',
       [questionnaireID]
     );
 
     // Get questions
-    const [questions] = await connection.execute(
-      'SELECT * FROM questions WHERE questionnaireID = ? ORDER BY qID',
+    const questionsResult = await client.query(
+      'SELECT * FROM questions WHERE "questionnaireID" = $1 ORDER BY "qID"',
       [questionnaireID]
     );
 
-    await connection.end();
+    client.release();
 
-    const keywordsArray = keywords.map(k => k.keyword);
+    const keywordsArray = keywordsResult.rows.map(k => k.keyword);
 
     res.json({
-      ...questionnaire[0],
+      ...questionnaireResult.rows[0],
       keywords: keywordsArray,
-      questions
+      questions: questionsResult.rows
     });
 
   } catch (error) {

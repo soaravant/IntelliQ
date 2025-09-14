@@ -1,13 +1,10 @@
-const mysql = require('mysql2/promise');
+const { Pool } = require('pg');
 
-// Database connection for Vercel
-const dbConfig = {
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'intelliq',
+// Database connection for Vercel Postgres
+const pool = new Pool({
+  connectionString: process.env.POSTGRES_URL,
   ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
-};
+});
 
 export default async function handler(req, res) {
   // Enable CORS
@@ -26,16 +23,16 @@ export default async function handler(req, res) {
   }
 
   try {
-    const connection = await mysql.createConnection(dbConfig);
+    const client = await pool.connect();
 
     // Get all questionnaires
-    const [questionnaires] = await connection.execute(
-      'SELECT questionnaireID, questionnaireTitle FROM questionnaires'
+    const result = await client.query(
+      'SELECT "questionnaireID", "questionnaireTitle" FROM questionnaires'
     );
 
-    await connection.end();
+    client.release();
 
-    res.json(questionnaires);
+    res.json(result.rows);
 
   } catch (error) {
     console.error('Database error:', error);

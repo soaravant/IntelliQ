@@ -19,5 +19,5 @@ app.use('/intelliq_api', intelliqRoutes);
 
 // 404 page
 app.use((req, res) => {
-  res.status(404).render('404', { title: '404' });
+  res.status(404).json({ error: 'Not Found' });
 });

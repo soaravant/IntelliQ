@@ -14,7 +14,7 @@ function Quiz() {
 			console.log(response.data);
 			setData(response.data);
 		});
-	}, []);
+	}, [questionnaireid]);
 
 	// Session ID Maker
 	function makeid(length) {

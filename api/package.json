@@ -4,7 +4,8 @@
   "description": "IntelliQ API serverless functions",
   "main": "index.js",
   "dependencies": {
-    "mysql2": "^3.6.0"
+    "mysql2": "^3.6.0",
+    "pg": "^8.16.3"
   },
   "engines": {
     "node": ">=18.0.0"

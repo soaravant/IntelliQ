@@ -1,13 +1,10 @@
-const mysql = require('mysql2/promise');
+const { Pool } = require('pg');
 
-// Database connection for Vercel
-const dbConfig = {
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'intelliq',
+// Database connection for Vercel Postgres
+const pool = new Pool({
+  connectionString: process.env.POSTGRES_URL,
   ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
-};
+});
 
 export default async function handler(req, res) {
   // Enable CORS
@@ -27,30 +24,30 @@ export default async function handler(req, res) {
 
   try {
     const { questionnaireID, questionID } = req.query;
-    const connection = await mysql.createConnection(dbConfig);
+    const client = await pool.connect();
 
     // Get question details
-    const [question] = await connection.execute(
-      'SELECT questionnaireID, questions.qID, qtext, required, type FROM questions WHERE questions.qID = ? AND questions.questionnaireID = ?',
+    const questionResult = await client.query(
+      'SELECT "questionnaireID", questions."qID", qtext, required, type FROM questions WHERE questions."qID" = $1 AND questions."questionnaireID" = $2',
       [questionID, questionnaireID]
     );
 
-    if (question.length === 0) {
-      await connection.end();
+    if (questionResult.rows.length === 0) {
+      client.release();
       return res.status(404).json({ error: 'Question not found' });
     }
 
     // Get options
-    const [options] = await connection.execute(
-      'SELECT optID, opttxt, nextqID FROM options WHERE qID = ? ORDER BY optID',
+    const optionsResult = await client.query(
+      'SELECT "optID", opttxt, "nextqID" FROM options WHERE "qID" = $1 ORDER BY "optID"',
       [questionID]
     );
 
-    await connection.end();
+    client.release();
 
     res.json({
-      ...question[0],
-      options
+      ...questionResult.rows[0],
+      options: optionsResult.rows
     });
 
   } catch (error) {
